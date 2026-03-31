@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube Channel Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --accent: #FF0000;
+    --accent-light: #fff0f0;
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --border: #e8e8e8;
+    --text: #111111;
+    --text-muted: #6b7280;
+    --text-hint: #9ca3af;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font: 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .yt-icon {
+    width: 28px;
+    height: 20px;
+    background: var(--accent);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .yt-icon::after {
+    content: '';
+    border-left: 10px solid white;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    margin-left: 2px;
+  }
+
+  .header-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .date-range {
+    font-size: 13px;
+    color: var(--text-muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 12px;
+  }
+
+  .btn-connect {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.15s;
+  }
+
+  .btn-connect:hover { opacity: 0.88; }
+
+  .btn-connect.connected {
+    background: #f3f4f6;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #e5e7eb;
+    overflow: hidden;
+  }
+
+  /* LAYOUT */
+  .main { padding: 28px 32px; max-width: 1280px; margin: 0 auto; }
+
+  /* LOADING / AUTH SCREEN */
+  #auth-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 60px);
+    gap: 16px;
+  }
+
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px;
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+  }
+
+  .auth-icon {
+    width: 56px;
+    height: 40px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+  }
+
+  .auth-icon::after {
+    content: '';
+    border-left: 18px solid white;
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    margin-left: 3px;
+  }
+
+  .auth-card h2 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+  .auth-card p { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-bottom: 24px; }
+
+  .btn-google {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 11px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: background 0.15s;
+  }
+
+  .btn-google:hover { background: var(--bg); }
+
+  .google-logo {
+    width: 18px;
+    height: 18px;
+  }
+
+  .scopes-list {
+    margin-top: 20px;
+    text-align: left;
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+  }
+
+  .scopes-list p {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 0 0 8px;
+    font-weight: 500;
+  }
+
+  .scope-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 3px 0;
+  }
+
+  .scope-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    flex-shrink: 0;
+  }
+
+  /* CONFIG NOTICE */
+  #config-notice {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: var(--radius-sm);
+    padding: 14px 18px;
+    font-size: 13px;
+    color: #92400e;
+    margin-bottom: 24px;
+    display: none;
+  }
+
+  #config-notice strong { font-weight: 600; }
+  #config-notice code {
+    background: #fef3c7;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  /* DASHBOARD */
+  #dashboard { display: none; }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 14px;
+  }
+
+  /* CHANNEL BANNER */
+  .channel-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .channel-avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #e5e7eb;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .channel-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  .channel-info h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+
+  .channel-info p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  .channel-badge {
+    margin-left: auto;
+    background: var(--accent-light);
+    color: var(--accent);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  /* METRIC CARDS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+
+  .metric-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .metric-icon {
+    width: 16px;
+    height: 16px;
+    opacity: 0.5;
+  }
+
+  .metric-value {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.8px;
+    color: var(--text);
+  }
+
+  .metric-change {
+    font-size: 12px;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .change-pos { color: #16a34a; }
+  .change-neg { color: var(--accent); }
+
+  /* CHARTS ROW */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .chart-title { font-size: 14px; font-weight: 600; }
+
+  .chart-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .chart-container { position: relative; }
+
+  /* AUDIENCE GRID */
+  .audience-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  /* TOP VIDEOS */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+
+  .video-table { width: 100%; border-collapse: collapse; }
+
+  .video-table th {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-hint);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: left;
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .video-table td {
+    padding: 12px 0;
+    font-size: 13px;
+    border-bottom: 1px solid var(--bg);
+    vertical-align: middle;
+  }
+
+  .video-table tr:last-child td { border-bottom: none; }
+
+  .video-thumb {
+    width: 60px;
+    height: 34px;
+    border-radius: 4px;
+    background: #f3f4f6;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .video-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .video-info { display: flex; align-items: center; gap: 10px; }
+
+  .video-title {
+    font-size: 13px;
+    font-weight: 500;
+    max-width: 320px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .video-date { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .rank-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .rank-badge.gold { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+  .rank-badge.silver { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+  .rank-badge.bronze { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+
+  .stat-pill {
+    background: var(--bg);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  /* BAR CHART CUSTOM */
+  .bar-chart-custom { display: flex; flex-direction: column; gap: 8px; }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; }
+
+  .bar-label { font-size: 12px; color: var(--text-muted); width: 100px; flex-shrink: 0; text-align: right; }
+
+  .bar-track {
+    flex: 1;
+    height: 8px;
+    background: var(--bg);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+  }
+
+  .bar-value { font-size: 12px; font-weight: 500; width: 40px; flex-shrink: 0; }
+
+  /* DONUT */
+  .donut-legend { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  .legend-pct { margin-left: auto; font-weight: 500; font-size: 13px; color: var(--text-muted); }
+
+  /* SPINNER */
+  .spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+    gap: 12px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .audience-grid { grid-template-columns: 1fr 1fr; }
+    .main { padding: 20px 16px; }
+    .header { padding: 0 16px; }
+  }
+
+  @media (max-width: 600px) {
+    .audience-grid { grid-template-columns: 1fr; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .metric-value { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== HEADER ========== -->
+<header class="header">
+  <div class="header-left">
+    <div class="yt-icon"></div>
+    <span class="header-title">Channel Analytics</span>
+  </div>
+  <div class="header-right">
+    <span class="date-range" id="date-range-label">Last 28 days</span>
+    <button class="btn-connect" id="auth-btn" onclick="handleAuth()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+      Connect YouTube
+    </button>
+  </div>
+</header>
+
+<!-- ========== CONFIG NOTICE ========== -->
+<div class="main" style="padding-top:0; padding-bottom:0;">
+  <div id="config-notice">
+    <strong>Setup required:</strong> Replace <code>YOUR_CLIENT_ID</code> at the top of this file with your Google OAuth2 Client ID.
+    See the setup guide below for instructions (takes ~5 min).
+  </div>
+</div>
+
+<!-- ========== AUTH SCREEN ========== -->
+<div class="main" id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-icon"></div>
+    <h2>Connect your channel</h2>
+    <p>Sign in with Google to load your YouTube Analytics — views, subscribers, top videos, and audience demographics.</p>
+    <button class="btn-google" onclick="handleAuth()">
+      <svg class="google-logo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Sign in with Google
+    </button>
+    <div class="scopes-list">
+      <p>Data accessed (read-only):</p>
+      <div class="scope-item"><div class="scope-dot"></div>Channel stats & videos</div>
+      <div class="scope-item"><div class="scope-dot"></div>Views, watch time, impressions</div>
+      <div class="scope-item"><div class="scope-dot"></div>Audience age, gender & geography</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== DASHBOARD ========== -->
+<div class="main" id="dashboard">
+
+  <!-- Channel Info -->
+  <div class="channel-card" id="channel-banner">
+    <div class="channel-avatar" id="channel-avatar-wrap">
+      <img id="channel-img" src="" alt="">
+    </div>
+    <div class="channel-info">
+      <h1 id="channel-name">—</h1>
+      <p id="channel-handle">—</p>
+    </div>
+    <span class="channel-badge" id="channel-subs-badge">— subscribers</span>
+  </div>
+
+  <!-- KPI Metrics -->
+  <p class="section-title">Overview — last 28 days</p>
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        Views
+      </div>
+      <div class="metric-value" id="stat-views">—</div>
+      <div class="metric-change" id="stat-views-change"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Watch time (hrs)
+      </div>
+      <div class="metric-value" id="stat-watchtime">—</div>
+      <div class="metric-change" id="stat-watchtime-change"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        New subscribers
+      </div>
+      <div class="metric-value" id="stat-subs">—</div>
+      <div class="metric-change" id="stat-subs-change"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">
+        <svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Avg view duration
+      </div>
+      <div class="metric-value" id="stat-avd">—</div>
+      <div class="metric-change" id="stat-avd-change"></div>
+    </div>
+  </div>
+
+  <!-- Views Chart + Gender Donut -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Daily views</div>
+          <div class="chart-subtitle">Last 28 days</div>
+        </div>
+      </div>
+      <div class="chart-container" style="height:200px;">
+        <canvas id="viewsChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Audience gender</div>
+          <div class="chart-subtitle" id="gender-subtitle">From analytics</div>
+        </div>
+      </div>
+      <div class="chart-container" style="height:120px;">
+        <canvas id="genderChart"></canvas>
+      </div>
+      <div class="donut-legend" id="gender-legend"></div>
+    </div>
+  </div>
+
+  <!-- Audience: Age + Geo -->
+  <p class="section-title">Audience demographics</p>
+  <div class="audience-grid">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Age groups</div>
+      </div>
+      <div id="age-bars" class="bar-chart-custom"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Top countries</div>
+      </div>
+      <div id="geo-bars" class="bar-chart-custom"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Watch time by device</div>
+        </div>
+      </div>
+      <div class="chart-container" style="height:140px;">
+        <canvas id="deviceChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Videos -->
+  <p class="section-title">Top performing videos — last 28 days</p>
+  <div class="table-card">
+    <table class="video-table">
+      <thead>
+        <tr>
+          <th style="width:28px;">#</th>
+          <th>Video</th>
+          <th style="width:90px; text-align:right;">Views</th>
+          <th style="width:90px; text-align:right;">Watch time</th>
+          <th style="width:80px; text-align:right;">Likes</th>
+          <th style="width:80px; text-align:right;">CTR</th>
+        </tr>
+      </thead>
+      <tbody id="top-videos-body">
+        <tr><td colspan="6" class="loading-state"><div class="spinner"></div> Loading videos…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Recent Uploads -->
+  <p class="section-title">Recent uploads</p>
+  <div class="table-card">
+    <table class="video-table">
+      <thead>
+        <tr>
+          <th>Video</th>
+          <th style="width:100px; text-align:right;">Published</th>
+          <th style="width:90px; text-align:right;">Views</th>
+          <th style="width:80px; text-align:right;">Likes</th>
+          <th style="width:100px; text-align:right;">Comments</th>
+        </tr>
+      </thead>
+      <tbody id="recent-videos-body">
+        <tr><td colspan="5" class="loading-state"><div class="spinner"></div> Loading videos…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ========== SCRIPTS ========== -->
+<script>
+
+// ============================================================
+// CONFIGURATION — Replace with your values
+// ============================================================
+const CLIENT_ID = '1032031288331-pu6d4n9k461r2op80o9fqi22h4qe75n3.apps.googleusercontent.com';
+const SCOPES = [
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/yt-analytics.readonly'
+].join(' ');
+// ============================================================
+
+let accessToken = null;
+let channelId = null;
+let viewsChartInstance = null;
+let genderChartInstance = null;
+let deviceChartInstance = null;
+
+// Date helpers
+function getDateRange(daysBack) {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(end.getDate() - daysBack);
+  return {
+    startDate: start.toISOString().split('T')[0],
+    endDate: end.toISOString().split('T')[0]
+  };
+}
+
+function formatNum(n) {
+  if (!n && n !== 0) return '—';
+  n = Number(n);
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+  if (n >= 1_000) return (n / 1_000).toFixed(1) + 'K';
+  return n.toLocaleString();
+}
+
+function formatMins(mins) {
+  if (!mins && mins !== 0) return '—';
+  const h = Math.floor(mins / 60);
+  const m = Math.round(mins % 60);
+  if (h >= 1000) return formatNum(Math.round(h)) + ' hrs';
+  return h + 'h ' + m + 'm';
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// Show config notice if CLIENT_ID is placeholder
+window.addEventListener('DOMContentLoaded', () => {
+  if (CLIENT_ID.includes('YOUR_CLIENT_ID')) {
+    document.getElementById('config-notice').style.display = 'block';
+  }
+  // Check if token stored in sessionStorage
+  const saved = sessionStorage.getItem('yt_access_token');
+  if (saved) {
+    accessToken = saved;
+    loadDashboard();
+  }
+});
+
+// ============================================================
+// AUTH
+// ============================================================
+function handleAuth() {
+  if (accessToken) { signOut(); return; }
+  if (CLIENT_ID.includes('YOUR_CLIENT_ID')) {
+    alert('Please replace YOUR_CLIENT_ID with your Google OAuth2 Client ID in the HTML file first.\n\nSee the Setup Guide section below the dashboard for instructions.');
+    return;
+  }
+  const params = new URLSearchParams({
+    client_id: CLIENT_ID,
+    redirect_uri: window.location.origin + window.location.pathname,
+    response_type: 'token',
+    scope: SCOPES,
+    prompt: 'select_account'
+  });
+  window.location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + params;
+}
+
+function signOut() {
+  accessToken = null;
+  channelId = null;
+  sessionStorage.removeItem('yt_access_token');
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+  const btn = document.getElementById('auth-btn');
+  btn.className = 'btn-connect';
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg> Connect YouTube';
+}
+
+// Handle OAuth2 token from redirect
+(function handleRedirect() {
+  const hash = window.location.hash.substring(1);
+  const params = new URLSearchParams(hash);
+  const token = params.get('access_token');
+  if (token) {
+    accessToken = token;
+    sessionStorage.setItem('yt_access_token', token);
+    window.history.replaceState({}, '', window.location.pathname);
+    loadDashboard();
+  }
+})();
+
+// ============================================================
+// API HELPERS
+// ============================================================
+async function ytData(endpoint, params) {
+  const url = new URL('https://www.googleapis.com/youtube/v3/' + endpoint);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
+  if (!res.ok) throw new Error('YouTube Data API error: ' + res.status);
+  return res.json();
+}
+
+async function ytAnalytics(params) {
+  const url = new URL('https://youtubeanalytics.googleapis.com/v2/reports');
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + accessToken } });
+  if (!res.ok) throw new Error('YouTube Analytics API error: ' + res.status);
+  return res.json();
+}
+
+// ============================================================
+// LOAD DASHBOARD
+// ============================================================
+async function loadDashboard() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+
+  const btn = document.getElementById('auth-btn');
+  btn.className = 'btn-connect connected';
+  btn.innerHTML = '● Connected';
+
+  try {
+    await Promise.all([
+      loadChannelInfo(),
+      loadOverviewMetrics(),
+      loadDailyViews(),
+      loadAudienceDemographics(),
+      loadTopVideos(),
+      loadRecentVideos()
+    ]);
+  } catch (e) {
+    console.error('Dashboard load error:', e);
+  }
+}
+
+// ============================================================
+// CHANNEL INFO
+// ============================================================
+async function loadChannelInfo() {
+  const data = await ytData('channels', {
+    part: 'snippet,statistics',
+    mine: 'true'
+  });
+  if (!data.items || !data.items.length) return;
+  const ch = data.items[0];
+  channelId = ch.id;
+  document.getElementById('channel-name').textContent = ch.snippet.title;
+  document.getElementById('channel-handle').textContent = '@' + (ch.snippet.customUrl || ch.id).replace('@', '');
+  document.getElementById('channel-subs-badge').textContent = formatNum(ch.statistics.subscriberCount) + ' subscribers';
+  const img = document.getElementById('channel-img');
+  img.src = ch.snippet.thumbnails?.default?.url || '';
+  img.alt = ch.snippet.title;
+}
+
+// ============================================================
+// OVERVIEW METRICS
+// ============================================================
+async function loadOverviewMetrics() {
+  const { startDate, endDate } = getDateRange(28);
+  const { startDate: prevStart, endDate: prevEnd } = getDateRange(56);
+
+  const [curr, prev] = await Promise.all([
+    ytAnalytics({ ids: 'channel==MINE', startDate, endDate, metrics: 'views,estimatedMinutesWatched,subscribersGained,averageViewDuration' }),
+    ytAnalytics({ ids: 'channel==MINE', startDate: prevStart, endDate: prevEnd, metrics: 'views,estimatedMinutesWatched,subscribersGained,averageViewDuration' })
+  ]);
+
+  const c = curr.rows?.[0] || [0,0,0,0];
+  const p = prev.rows?.[0] || [0,0,0,0];
+
+  const metrics = [
+    { id: 'stat-views', val: formatNum(c[0]), changeId: 'stat-views-change', raw: c[0], prevRaw: p[0] },
+    { id: 'stat-watchtime', val: formatMins(c[1]), changeId: 'stat-watchtime-change', raw: c[1], prevRaw: p[1] },
+    { id: 'stat-subs', val: formatNum(c[2]), changeId: 'stat-subs-change', raw: c[2], prevRaw: p[2] },
+    { id: 'stat-avd', val: formatMins(c[3] / 60), changeId: 'stat-avd-change', raw: c[3], prevRaw: p[3] }
+  ];
+
+  metrics.forEach(m => {
+    document.getElementById(m.id).textContent = m.val;
+    const pct = m.prevRaw > 0 ? ((m.raw - m.prevRaw) / m.prevRaw * 100).toFixed(1) : 0;
+    const chEl = document.getElementById(m.changeId);
+    const isPos = pct >= 0;
+    chEl.className = 'metric-change ' + (isPos ? 'change-pos' : 'change-neg');
+    chEl.textContent = (isPos ? '▲ +' : '▼ ') + pct + '% vs prev 28d';
+  });
+}
+
+// ============================================================
+// DAILY VIEWS CHART
+// ============================================================
+async function loadDailyViews() {
+  const { startDate, endDate } = getDateRange(28);
+  const data = await ytAnalytics({
+    ids: 'channel==MINE', startDate, endDate,
+    metrics: 'views', dimensions: 'day', sort: 'day'
+  });
+
+  const rows = data.rows || [];
+  const labels = rows.map(r => {
+    const d = new Date(r[0]);
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  });
+  const values = rows.map(r => Math.round(r[1]));
+
+  const ctx = document.getElementById('viewsChart').getContext('2d');
+  if (viewsChartInstance) viewsChartInstance.destroy();
+  viewsChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        borderColor: '#FF0000',
+        backgroundColor: 'rgba(255,0,0,0.06)',
+        borderWidth: 1.5,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ' ' + formatNum(ctx.raw) + ' views' }
+      }},
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#9ca3af', maxTicksLimit: 7 } },
+        y: { grid: { color: '#f3f4f6' }, ticks: { font: { size: 11 }, color: '#9ca3af', callback: v => formatNum(v) } }
+      }
+    }
+  });
+}
+
+// ============================================================
+// AUDIENCE DEMOGRAPHICS
+// ============================================================
+async function loadAudienceDemographics() {
+  const { startDate, endDate } = getDateRange(28);
+
+  const [genderData, ageData, geoData, deviceData] = await Promise.all([
+    ytAnalytics({ ids: 'channel==MINE', startDate, endDate, metrics: 'viewerPercentage', dimensions: 'gender' }).catch(() => null),
+    ytAnalytics({ ids: 'channel==MINE', startDate, endDate, metrics: 'viewerPercentage', dimensions: 'ageGroup' }).catch(() => null),
+    ytAnalytics({ ids: 'channel==MINE', startDate, endDate, metrics: 'views', dimensions: 'country', sort: '-views', maxResults: '7' }).catch(() => null),
+    ytAnalytics({ ids: 'channel==MINE', startDate, endDate, metrics: 'views', dimensions: 'deviceType', sort: '-views' }).catch(() => null)
+  ]);
+
+  // Gender donut
+  if (genderData?.rows) {
+    const gRows = genderData.rows;
+    const gMap = Object.fromEntries(gRows.map(r => [r[0], parseFloat(r[1]).toFixed(1)]));
+    const male = parseFloat(gMap['male'] || 0);
+    const female = parseFloat(gMap['female'] || 0);
+    const other = parseFloat((100 - male - female).toFixed(1));
+    const colors = ['#378ADD', '#D4537E', '#888780'];
+    const labels = ['Male', 'Female', 'Other'];
+    const vals = [male, female, other];
+
+    const ctx = document.getElementById('genderChart').getContext('2d');
+    if (genderChartInstance) genderChartInstance.destroy();
+    genderChartInstance = new Chart(ctx, {
+      type: 'doughnut',
+      data: { labels, datasets: [{ data: vals, backgroundColor: colors, borderWidth: 0, hoverOffset: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '68%',
+        plugins: { legend: { display: false }, tooltip: {
+          callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.raw + '%' }
+        }}
+      }
+    });
+
+    const legend = document.getElementById('gender-legend');
+    legend.innerHTML = labels.map((l, i) => `
+      <div class="legend-item">
+        <div class="legend-dot" style="background:${colors[i]}"></div>
+        <span style="font-size:13px;color:var(--text-muted)">${l}</span>
+        <span class="legend-pct">${vals[i]}%</span>
+      </div>
+    `).join('');
+  }
+
+  // Age bars
+  if (ageData?.rows) {
+    const ageLabels = { 'age13-17':'13–17','age18-24':'18–24','age25-34':'25–34','age35-44':'35–44','age45-54':'45–54','age55-64':'55–64','age65-':'65+' };
+    const sorted = [...ageData.rows].sort((a,b) => parseFloat(b[1]) - parseFloat(a[1]));
+    const max = parseFloat(sorted[0]?.[1] || 1);
+    const ageEl = document.getElementById('age-bars');
+    ageEl.innerHTML = sorted.slice(0,6).map(r => {
+      const pct = parseFloat(r[1]);
+      const w = Math.round((pct / max) * 100);
+      return `<div class="bar-row">
+        <span class="bar-label">${ageLabels[r[0]] || r[0]}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:#378ADD;"></div></div>
+        <span class="bar-value">${pct.toFixed(1)}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Geo bars
+  if (geoData?.rows) {
+    const totalViews = geoData.rows.reduce((sum, r) => sum + r[1], 0);
+    const geoEl = document.getElementById('geo-bars');
+    const top = geoData.rows.slice(0,7);
+    const maxV = top[0]?.[1] || 1;
+    geoEl.innerHTML = top.map(r => {
+      const w = Math.round((r[1] / maxV) * 100);
+      const pct = ((r[1] / totalViews) * 100).toFixed(1);
+      const flag = r[0] ? String.fromCodePoint(...[...r[0]].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '';
+      return `<div class="bar-row">
+        <span class="bar-label" style="font-size:11px;">${flag} ${r[0]}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:#1D9E75;"></div></div>
+        <span class="bar-value">${pct}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Device chart
+  if (deviceData?.rows) {
+    const deviceColors = { MOBILE:'#FF0000', DESKTOP:'#378ADD', TABLET:'#EF9F27', TV:'#1D9E75', GAME_CONSOLE:'#D4537E' };
+    const labels = deviceData.rows.map(r => r[0].charAt(0) + r[0].slice(1).toLowerCase().replace('_', ' '));
+    const vals = deviceData.rows.map(r => Math.round(r[1]));
+    const colors = deviceData.rows.map(r => deviceColors[r[0]] || '#888780');
+
+    const ctx = document.getElementById('deviceChart').getContext('2d');
+    if (deviceChartInstance) deviceChartInstance.destroy();
+    deviceChartInstance = new Chart(ctx, {
+      type: 'doughnut',
+      data: { labels, datasets: [{ data: vals, backgroundColor: colors, borderWidth: 0, hoverOffset: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '55%',
+        plugins: {
+          legend: { position: 'right', labels: { font: { size: 11 }, color: '#6b7280', boxWidth: 10, padding: 8 } },
+          tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatNum(ctx.raw) + ' views' } }
+        }
+      }
+    });
+  }
+}
+
+// ============================================================
+// TOP VIDEOS
+// ============================================================
+async function loadTopVideos() {
+  const { startDate, endDate } = getDateRange(28);
+  const data = await ytAnalytics({
+    ids: 'channel==MINE', startDate, endDate,
+    metrics: 'views,estimatedMinutesWatched,likes,impressionClickThroughRate',
+    dimensions: 'video', sort: '-views', maxResults: '10'
+  });
+
+  const rows = data.rows || [];
+  if (!rows.length) {
+    document.getElementById('top-videos-body').innerHTML = '<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px;">No data available</td></tr>';
+    return;
+  }
+
+  const videoIds = rows.map(r => r[0]).join(',');
+  const videoData = await ytData('videos', { part: 'snippet', id: videoIds });
+  const videoMap = Object.fromEntries((videoData.items || []).map(v => [v.id, v]));
+
+  const badgeClass = ['gold','silver','bronze'];
+  const tbody = document.getElementById('top-videos-body');
+  tbody.innerHTML = rows.map((r, i) => {
+    const v = videoMap[r[0]];
+    const title = v?.snippet?.title || r[0];
+    const thumb = v?.snippet?.thumbnails?.default?.url || '';
+    const ctr = r[4] ? (r[4] * 100).toFixed(1) + '%' : '—';
+    return `<tr>
+      <td><div class="rank-badge ${badgeClass[i] || ''}">${i+1}</div></td>
+      <td>
+        <div class="video-info">
+          <div class="video-thumb"><img src="${thumb}" alt="" loading="lazy"></div>
+          <div>
+            <div class="video-title">${title}</div>
+            <div class="video-date">${v?.snippet?.publishedAt ? formatDate(v.snippet.publishedAt) : ''}</div>
+          </div>
+        </div>
+      </td>
+      <td style="text-align:right;"><span class="stat-pill">${formatNum(r[1])}</span></td>
+      <td style="text-align:right;"><span class="stat-pill">${formatMins(r[2])}</span></td>
+      <td style="text-align:right;"><span class="stat-pill">${formatNum(r[3])}</span></td>
+      <td style="text-align:right;"><span class="stat-pill">${ctr}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// RECENT UPLOADS
+// ============================================================
+async function loadRecentVideos() {
+  const data = await ytData('search', {
+    part: 'snippet', forMine: 'true', type: 'video',
+    order: 'date', maxResults: '8'
+  });
+
+  const items = data.items || [];
+  if (!items.length) {
+    document.getElementById('recent-videos-body').innerHTML = '<tr><td colspan="5" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px;">No recent uploads</td></tr>';
+    return;
+  }
+
+  const videoIds = items.map(v => v.id.videoId).join(',');
+  const statsData = await ytData('videos', { part: 'statistics', id: videoIds });
+  const statsMap = Object.fromEntries((statsData.items || []).map(v => [v.id, v.statistics]));
+
+  const tbody = document.getElementById('recent-videos-body');
+  tbody.innerHTML = items.map(item => {
+    const vid = item.id.videoId;
+    const s = statsMap[vid] || {};
+    const thumb = item.snippet.thumbnails?.default?.url || '';
+    return `<tr>
+      <td>
+        <div class="video-info">
+          <div class="video-thumb"><img src="${thumb}" alt="" loading="lazy"></div>
+          <div>
+            <div class="video-title">${item.snippet.title}</div>
+          </div>
+        </div>
+      </td>
+      <td style="text-align:right;font-size:12px;color:var(--text-muted);">${formatDate(item.snippet.publishedAt)}</td>
+      <td style="text-align:right;"><span class="stat-pill">${formatNum(s.viewCount)}</span></td>
+      <td style="text-align:right;"><span class="stat-pill">${formatNum(s.likeCount)}</span></td>
+      <td style="text-align:right;"><span class="stat-pill">${formatNum(s.commentCount)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+</script>
+
+<!-- ========== SETUP GUIDE ========== -->
+<div class="main" style="padding-top:0;">
+  <p class="section-title" style="margin-top:40px; border-top:1px solid var(--border); padding-top:28px;">Setup guide — 5 min one-time configuration</p>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:28px 32px;font-size:14px;line-height:1.8;color:var(--text-muted);">
+    <p style="font-weight:600;color:var(--text);margin-bottom:16px;">Step 1 — Create a Google Cloud project</p>
+    <ol style="padding-left:20px;margin-bottom:24px;">
+      <li>Go to <a href="https://console.cloud.google.com" target="_blank" style="color:#378ADD;">console.cloud.google.com</a></li>
+      <li>Click <strong>New Project</strong> → name it "YouTube Analytics" → Create</li>
+    </ol>
+
+    <p style="font-weight:600;color:var(--text);margin-bottom:16px;">Step 2 — Enable APIs</p>
+    <ol style="padding-left:20px;margin-bottom:24px;">
+      <li>In the left menu → <strong>APIs & Services → Library</strong></li>
+      <li>Search and enable: <strong>YouTube Data API v3</strong></li>
+      <li>Search and enable: <strong>YouTube Analytics API</strong></li>
+    </ol>
+
+    <p style="font-weight:600;color:var(--text);margin-bottom:16px;">Step 3 — Configure OAuth consent screen</p>
+    <ol style="padding-left:20px;margin-bottom:24px;">
+      <li>Go to <strong>APIs & Services → OAuth consent screen</strong></li>
+      <li>Choose <strong>External</strong> → Fill in App name (e.g. "My Analytics") and your email</li>
+      <li>Under <strong>Scopes</strong> → Add: <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px;">youtube.readonly</code> and <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px;">yt-analytics.readonly</code></li>
+      <li>Under <strong>Test users</strong> → Add your YouTube account email</li>
+    </ol>
+
+    <p style="font-weight:600;color:var(--text);margin-bottom:16px;">Step 4 — Create OAuth2 credentials</p>
+    <ol style="padding-left:20px;margin-bottom:24px;">
+      <li>Go to <strong>APIs & Services → Credentials → Create Credentials → OAuth client ID</strong></li>
+      <li>Application type: <strong>Web application</strong></li>
+      <li>Under <strong>Authorised JavaScript origins</strong> add: <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px;">null</code> (for local files) or your website URL</li>
+      <li>Click Create → Copy the <strong>Client ID</strong></li>
+    </ol>
+
+    <p style="font-weight:600;color:var(--text);margin-bottom:16px;">Step 5 — Add Client ID to this file</p>
+    <ol style="padding-left:20px;">
+      <li>Open this HTML file in a text editor</li>
+      <li>Find line: <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px;">const CLIENT_ID = '1032031288331-pu6d4n9k461r2op80o9fqi22h4qe75n3.apps.googleusercontent.com';</code></li>
+      <li>Replace <code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:12px;">YOUR_CLIENT_ID</code> with your actual Client ID</li>
+      <li>Save → Open in browser → Click <strong>Connect YouTube</strong></li>
+    </ol>
+  </div>
+</div>
+
+</body>
+</html>
